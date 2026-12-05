@@ -3,3 +3,6 @@
 /pkg/
 /Gemfile.lock
 .vagrant/
+
+# Node files cinc-client writes when the examples run
+examples/*/nodes/*.json
