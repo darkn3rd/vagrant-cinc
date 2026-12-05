@@ -4,7 +4,7 @@ TAG := v$(VERSION)
 GEM := pkg/$(NAME)-$(VERSION).gem
 SOURCES := $(NAME).gemspec README.md CHANGELOG.md LICENSE $(shell find lib locales -type f)
 
-.PHONY: version test build install uninstall clean \
+.PHONY: version test integration build install uninstall clean \
 	check-release publish tag github-release release
 
 build: $(GEM)
@@ -17,7 +17,12 @@ version:
 	@echo $(VERSION)
 
 test:
-	script/test
+	script/test spec/unit
+
+# Boots a VM. BOX, PROVIDER and KEEP_VM select and keep it; see
+# spec/integration/integration_helper.rb.
+integration:
+	script/test spec/integration
 
 install: $(GEM)
 	vagrant plugin install $(GEM)

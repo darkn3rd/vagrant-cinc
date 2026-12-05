@@ -24,6 +24,11 @@ printf "%-26s%s\n" \
 description = "Run the unit tests with Vagrant's embedded Ruby"
 run = "make test"
 
+[tasks.integration]
+description = "Run the integration tests on a VM (BOX, PROVIDER, KEEP_VM)"
+run = "make integration"
+raw = true
+
 [tasks.build]
 description = "Build the gem into pkg/"
 run = "make build"

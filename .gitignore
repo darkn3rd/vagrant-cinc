@@ -2,7 +2,9 @@
 /vendor/
 /pkg/
 /Gemfile.lock
+/tmp/
 .vagrant/
 
-# Node files cinc-client writes when the examples run
+# Node files cinc-client writes when the examples and integration tests run
 examples/*/nodes/*.json
+spec/integration/fixture/nodes/*.json

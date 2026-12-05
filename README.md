@@ -108,7 +108,8 @@ The Makefile does the work. Every target also has a [mise](https://mise.jdx.dev)
 
 | Target           | What it does                                                    |
 | ---------------- | --------------------------------------------------------------- |
-| `test`           | Run the specs                                                   |
+| `test`           | Run the unit tests                                              |
+| `integration`    | Run the integration tests on a VM                               |
 | `build`          | Build the gem into `pkg/`                                       |
 | `install`        | Build the gem and install it into Vagrant                       |
 | `uninstall`      | Remove the plugin from Vagrant                                  |
@@ -121,7 +122,34 @@ The Makefile does the work. Every target also has a [mise](https://mise.jdx.dev)
 
 To release, bump `VERSION` in `lib/vagrant-cinc/version.rb`, update `CHANGELOG.md`, commit and push, then run `make release`.
 
-The specs run on the Ruby and gems bundled with an installed Vagrant. That way they test against the exact chef provisioner code the plugin extends. The first run installs rspec into `vendor/gems`. If Vagrant is not in `/opt/vagrant`, set `VAGRANT_EMBEDDED` to its `embedded` directory.
+### Tests
+
+Both suites run on the Ruby and gems bundled with an installed Vagrant. That way they test against the exact chef provisioner code the plugin extends. The first run installs rspec into `vendor/gems`. If Vagrant is not in `/opt/vagrant`, set `VAGRANT_EMBEDDED` to its `embedded` directory.
+
+**Unit tests** (`spec/unit`, `make test`) take a second and need no VM. They cover config defaults and validation, the install, detect and run commands, and the provisioner logic against a fake guest.
+
+**Integration tests** (`spec/integration`, `make integration`) boot a VM with the fixture in `spec/integration/fixture` and run the real `vagrant` command against it. They check that:
+
+- the first `up` installs Cinc and converges
+- the recipe ran under Cinc Client and received the provisioner's `json`
+- provisioning again detects the existing install instead of reinstalling
+- a pinned `version` matching the installed one is accepted
+- `install = false` skips installing and detecting
+
+These settings choose the VM:
+
+| Variable             | Default          | Purpose                                                  |
+| -------------------- | ---------------- | -------------------------------------------------------- |
+| `BOX`                | `hako/debian-13` | Box to test                                              |
+| `PROVIDER`           | `virtualbox`     | Provider to boot it with                                 |
+| `SYNCED_FOLDER_TYPE` | provider default | For example `rsync`, for boxes without shared folders    |
+| `KEEP_VM`            | unset            | Set it to keep the VM after the run, for debugging       |
+
+```bash
+BOX=hako/almalinux-10 make integration
+```
+
+The VM is destroyed before and after the run. Vagrant's output for each step goes to `tmp/integration/<box>.log`.
 
 To try the plugin against a real VM without installing it, run Vagrant in `examples/cinc_zero`. That Vagrantfile loads the plugin from this checkout:
 
