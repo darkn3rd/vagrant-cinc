@@ -1,0 +1,18 @@
+# Example for the cinc_zero provisioner.
+#
+# With the plugin installed (vagrant plugin install vagrant-cinc), remove the
+# require below. It loads the plugin straight from this checkout so the
+# example works during development.
+require_relative "../../lib/vagrant-cinc" unless Vagrant.has_plugin?("vagrant-cinc")
+
+Vagrant.configure("2") do |config|
+  config.vm.box = ENV.fetch("BOX", "bento/ubuntu-24.04")
+
+  config.vm.provision "cinc_zero" do |cinc|
+    cinc.cookbooks_path = "cookbooks"
+    cinc.nodes_path     = "nodes"
+    cinc.add_recipe "hello"
+    # cinc.version = "18"          # pin a release; default is the latest
+    # cinc.channel = "stable"      # or "current"
+  end
+end

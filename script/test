@@ -1,0 +1,27 @@
+#!/bin/sh
+# Runs the specs with the Ruby and gems bundled in an installed Vagrant, so
+# they test against the exact chef provisioner code the plugin extends.
+# rspec is installed into vendor/gems on first run.
+#
+#   script/test                    # all specs
+#   script/test spec/unit/foo.rb   # one file
+set -e
+
+cd "$(dirname "$0")/.."
+
+VAGRANT_EMBEDDED="${VAGRANT_EMBEDDED:-/opt/vagrant/embedded}"
+RUBY="$VAGRANT_EMBEDDED/bin/ruby"
+if [ ! -x "$RUBY" ]; then
+  echo "Vagrant's embedded Ruby was not found at $RUBY." >&2
+  echo "Set VAGRANT_EMBEDDED to the embedded directory of your Vagrant install." >&2
+  exit 1
+fi
+
+export GEM_HOME="$PWD/vendor/gems"
+export GEM_PATH="$GEM_HOME:$VAGRANT_EMBEDDED/gems"
+
+if [ ! -x "$GEM_HOME/bin/rspec" ]; then
+  "$VAGRANT_EMBEDDED/bin/gem" install --no-document rspec
+fi
+
+exec "$RUBY" -I lib -I spec "$GEM_HOME/bin/rspec" "$@"
