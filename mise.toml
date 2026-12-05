@@ -1,0 +1,68 @@
+# mise has no Vagrant tool, so deps installs everything with Homebrew.
+# The other tasks run the Makefile.
+
+[tasks.deps]
+description = "Install Vagrant, Ruby and the GitHub CLI if they're missing"
+run = [
+  "command -v vagrant >/dev/null || brew install --cask vagrant",
+  "command -v gem >/dev/null || brew install ruby",
+  "command -v gh >/dev/null || brew install gh",
+]
+
+[tasks.versions]
+description = "Print the macOS, Vagrant, Ruby, plugin and checkout versions"
+run = '''
+printf "%-26s%s\n" \
+  macOS: $(sw_vers --productVersion) \
+  Vagrant: $(vagrant --version | cut -d' ' -f2) \
+  Ruby: $(ruby -e 'print RUBY_VERSION') \
+  "vagrant-cinc (installed):" "$(vagrant plugin list | sed -n 's/^vagrant-cinc (\([^,)]*\).*/\1/p')" \
+  "vagrant-cinc (checkout):" $(make --no-print-directory version)
+'''
+
+[tasks.test]
+description = "Run the unit tests with Vagrant's embedded Ruby"
+run = "make test"
+
+[tasks.integration]
+description = "Run the integration tests on a VM (BOX, PROVIDER, KEEP_VM)"
+run = "make integration"
+raw = true
+
+[tasks.build]
+description = "Build the gem into pkg/"
+run = "make build"
+
+[tasks.install]
+description = "Build the gem and install it into Vagrant"
+run = "make install"
+
+[tasks.uninstall]
+description = "Remove the plugin from Vagrant"
+run = "make uninstall"
+
+[tasks.clean]
+description = "Delete pkg/"
+run = "make clean"
+
+[tasks.check-release]
+description = "Check that the current version can be released"
+run = "make check-release"
+
+[tasks.publish]
+description = "Push the gem to RubyGems (asks for an MFA code)"
+run = "make publish"
+raw = true
+
+[tasks.tag]
+description = "Create and push the version's git tag"
+run = "make tag"
+
+[tasks.github-release]
+description = "Create the version's GitHub release with the gem attached"
+run = "make github-release"
+
+[tasks.release]
+description = "check-release, test, publish, tag and github-release"
+run = "make release"
+raw = true
