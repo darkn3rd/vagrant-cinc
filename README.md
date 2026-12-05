@@ -28,14 +28,10 @@ This plugin builds on Vagrant's own Chef provisioner classes, so option names an
 vagrant plugin install vagrant-cinc
 ```
 
-To install from a checkout, build the gem first:
+To install from a checkout, build the gem and install it into Vagrant:
 
 ```bash
-gem build vagrant-cinc.gemspec
-```
-
-```bash
-vagrant plugin install ./vagrant-cinc-0.1.0.gem
+make install
 ```
 
 ## Usage
@@ -106,13 +102,26 @@ On other guests, install Cinc yourself and set `install = false`.
 
 ## Development
 
-The specs run on the Ruby and gems bundled with an installed Vagrant. That way they test against the exact chef provisioner code the plugin extends.
+The Makefile does the work. Every target also has a [mise](https://mise.jdx.dev) task of the same name that runs it, so `make test` and `mise run test` are the same. `mise tasks` lists them all.
 
-```bash
-script/test
-```
+`mise run deps` installs Vagrant, Ruby and the GitHub CLI with Homebrew if they're missing. `mise run versions` prints the versions in use.
 
-The first run installs rspec into `vendor/gems`. If Vagrant is not in `/opt/vagrant`, set `VAGRANT_EMBEDDED` to its `embedded` directory.
+| Target           | What it does                                                    |
+| ---------------- | --------------------------------------------------------------- |
+| `test`           | Run the specs                                                   |
+| `build`          | Build the gem into `pkg/`                                       |
+| `install`        | Build the gem and install it into Vagrant                       |
+| `uninstall`      | Remove the plugin from Vagrant                                  |
+| `clean`          | Delete `pkg/`                                                   |
+| `check-release`  | Check that the tree is clean and pushed, and the version is new |
+| `publish`        | Push the gem to RubyGems (asks for an MFA code)                 |
+| `tag`            | Create and push the `v<version>` tag                            |
+| `github-release` | Create the GitHub release with the gem attached                 |
+| `release`        | `check-release`, `test`, `publish`, `tag`, `github-release`     |
+
+To release, bump `VERSION` in `lib/vagrant-cinc/version.rb`, update `CHANGELOG.md`, commit and push, then run `make release`.
+
+The specs run on the Ruby and gems bundled with an installed Vagrant. That way they test against the exact chef provisioner code the plugin extends. The first run installs rspec into `vendor/gems`. If Vagrant is not in `/opt/vagrant`, set `VAGRANT_EMBEDDED` to its `embedded` directory.
 
 To try the plugin against a real VM without installing it, run Vagrant in `examples/cinc_zero`. That Vagrantfile loads the plugin from this checkout:
 
