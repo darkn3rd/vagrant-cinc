@@ -1,0 +1,39 @@
+en:
+  vagrant_cinc:
+    cant_detect: |-
+      Vagrant does not support detecting whether Cinc is installed on this
+      guest OS. Running cinc-client anyway, which may fail.
+    already_installed: |-
+      Cinc (%{product}, version %{version}) is already installed.
+    installing: |-
+      Installing Cinc (%{product}, version %{version})...
+    run_list_empty: |-
+      Warning: the run list is empty. cinc-client will not run any recipes.
+    running: "Running cinc-client (%{mode})..."
+    running_again: "Running cinc-client (%{mode}) again (failed to converge)..."
+
+    config:
+      unknown_product: |-
+        `product` is "%{product}", but the cinc provisioners can only install
+        and run these Cinc products: %{products}.
+
+    errors:
+      binary_not_found: |-
+        The Cinc binary `%{binary}` was not found on the guest. Make sure Cinc
+        is installed, or set `binary_path` to the directory that holds
+        cinc-client.
+      install_failed: |-
+        Vagrant ran the Cinc installer but still could not find cinc-client
+        in %{bin_dir} for product "%{product}". Make sure the guest can reach
+        the omnitruck server (https://omnitruck.cinc.sh by default). If Cinc
+        is installed somewhere else, set `binary_path` to that directory. To
+        skip installation and detection entirely, set:
+
+            cinc.install = false
+      install_unsupported: |-
+        Vagrant does not know how to install Cinc on this guest OS. Install
+        it some other way (for example with a shell provisioner) and set
+        `install = false`.
+      no_convergence: |-
+        cinc-client never completed successfully. Any errors should be visible
+        in the output above. Fix the recipes so that they converge.

@@ -1,0 +1,26 @@
+# Fixture for the integration specs. They set these environment variables:
+#
+#   BOX                 box to boot (default hako/debian-13)
+#   CINC_VERSION        version to pin; unset means latest
+#   CINC_INSTALL        "false" to skip install and detection
+#   SYNCED_FOLDER_TYPE  e.g. "rsync" for boxes without shared-folder support
+require_relative "../../../lib/vagrant-cinc"
+
+Vagrant.configure("2") do |config|
+  config.vm.box = ENV.fetch("BOX", "hako/debian-13")
+  if config.vm.box.start_with?("hako/")
+    config.vm.box_url = "https://darkn3rd.github.io/hako/#{config.vm.box.delete_prefix('hako/')}.json"
+  end
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+
+  config.vm.provision "cinc_zero" do |cinc|
+    cinc.cookbooks_path = "cookbooks"
+    cinc.nodes_path     = "nodes"
+    cinc.add_recipe "smoke"
+    cinc.json = { "smoke" => { "message" => "hello from vagrant-cinc" } }
+
+    cinc.version = ENV["CINC_VERSION"] if ENV["CINC_VERSION"]
+    cinc.install = false if ENV["CINC_INSTALL"] == "false"
+    cinc.synced_folder_type = ENV["SYNCED_FOLDER_TYPE"] if ENV["SYNCED_FOLDER_TYPE"]
+  end
+end

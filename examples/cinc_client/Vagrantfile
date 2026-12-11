@@ -1,0 +1,38 @@
+# Two disposable VMs on a host-only network. Chef Zero supplies the Chef API.
+require "fileutils"
+require "openssl"
+require_relative "../../lib/vagrant-cinc" unless Vagrant.has_plugin?("vagrant-cinc")
+
+Vagrant.configure("2") do |config|
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+
+  config.vm.define "server" do |server|
+    server.vm.box = "hako/debian-13"
+    server.vm.box_url = "https://darkn3rd.github.io/hako/debian-13.json"
+    server.vm.network "private_network", ip: "192.168.56.71"
+    server.vm.provision "shell", path: "server.sh"
+  end
+
+  config.vm.define "client" do |client|
+    client.vm.network "private_network", ip: "192.168.56.72"
+    client.vm.box = ENV.fetch("BOX", "hako/debian-13")
+    if client.vm.box.start_with?("hako/")
+      client.vm.box_url = "https://darkn3rd.github.io/hako/#{client.vm.box.delete_prefix('hako/')}.json"
+    end
+
+    # Vagrant requires a PEM before it can provision. Chef Zero ignores signatures.
+    state = File.expand_path(ENV.fetch("VAGRANT_DOTFILE_PATH", ".vagrant"), __dir__)
+    FileUtils.mkdir_p(state)
+    key = File.join(state, "test-validator.pem")
+    unless File.exist?(key)
+      File.open(key, "w", 0600) { |file| file.write(OpenSSL::PKey::RSA.new(2048).to_pem) }
+    end
+    client.vm.provision "cinc_client" do |cinc|
+      cinc.node_name = "cinc-smoke"
+      cinc.chef_server_url = "http://192.168.56.71:8889"
+      cinc.validation_key_path = key
+      cinc.validation_client_name = "chef-validator"
+      cinc.json = { "smoke" => { "message" => "hello from server mode" } }
+    end
+  end
+end
