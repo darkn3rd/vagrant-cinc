@@ -23,19 +23,39 @@ module VagrantRunner
     def success? = status.success?
   end
 
-  module_function
+  def fixture
+    self.class.metadata.fetch(:fixture, FIXTURE)
+  end
+
+  def log_path
+    fixture == FIXTURE ? LOG : LOG.sub(/\.log$/, "-client.log")
+  end
 
   def vagrant(*args, env: {})
     full_env = CLEAN_ENV.merge(
-      "VAGRANT_CWD"              => FIXTURE,
+      "VAGRANT_CWD"              => fixture,
       "VAGRANT_DEFAULT_PROVIDER" => PROVIDER,
+      "VAGRANT_DOTFILE_PATH"     => File.join(ROOT, "tmp", "integration", File.basename(fixture), ".vagrant"),
       "BOX"                      => BOX,
     ).merge(env)
 
     # Run from the fixture directory: the chef configs expand relative
     # cookbooks_path and nodes_path against the current directory.
-    output, status = Open3.capture2e(full_env, "vagrant", *args, chdir: FIXTURE)
-    log(args, env, output)
+    output = +""
+    status = nil
+    FileUtils.mkdir_p(File.dirname(log_path))
+    File.open(log_path, "a") do |file|
+      file.sync = true
+      file.puts "==> vagrant #{args.join(" ")}"
+      Open3.popen2e(full_env, "vagrant", *args, chdir: fixture) do |input, stream, process|
+        input.close
+        stream.each_line do |line|
+          file.write(line)
+          output << line
+        end
+        status = process.value
+      end
+    end
     Result.new(output, status)
   end
 
@@ -45,17 +65,9 @@ module VagrantRunner
   end
 
   def destroy
-    vagrant("destroy", "-f")
-    Dir.glob(File.join(FIXTURE, "nodes", "*.json")).each { |f| File.delete(f) }
-  end
-
-  def log(args, env, output)
-    FileUtils.mkdir_p(File.dirname(LOG))
-    File.open(LOG, "a") do |f|
-      settings = env.map { |k, v| "#{k}=#{v}" }.join(" ")
-      f.puts "==> #{settings} vagrant #{args.join(" ")}".squeeze(" ")
-      f.puts output
-    end
+    result = vagrant("destroy", "-f")
+    Dir.glob(File.join(fixture, "nodes", "*.json")).each { |f| File.delete(f) }
+    result
   end
 end
 
@@ -63,17 +75,20 @@ RSpec.configure do |config|
   config.disable_monkey_patching!
   config.include VagrantRunner
 
-  # One VM serves the whole run, so the examples must run in file order.
+  # One VM serves all the local-mode checks, so the examples must run in file order.
   config.order = :defined
 
-  config.before(:suite) do
-    FileUtils.rm_f(VagrantRunner::LOG)
-    puts "Integration: #{VagrantRunner::BOX} on #{VagrantRunner::PROVIDER} " \
-      "(log: #{VagrantRunner::LOG.delete_prefix("#{VagrantRunner::ROOT}/")})"
-    VagrantRunner.destroy
+  config.before(:context, :integration) do
+    FileUtils.rm_f(log_path)
+    puts "Integration: #{VagrantRunner::BOX} on #{VagrantRunner::PROVIDER} (log: #{log_path})"
+    result = destroy
+    raise "Could not reset test VM: #{result.output}" unless result.success?
   end
 
-  config.after(:suite) do
-    VagrantRunner.destroy unless ENV["KEEP_VM"]
+  config.after(:context, :integration) do
+    unless ENV["KEEP_VM"]
+      result = destroy
+      raise "Could not clean up test VM: #{result.output}" unless result.success?
+    end
   end
 end

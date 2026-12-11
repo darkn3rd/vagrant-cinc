@@ -10,7 +10,11 @@ set -e
 
 cd "$(dirname "$0")/.."
 
-VAGRANT_EMBEDDED="${VAGRANT_EMBEDDED:-/opt/vagrant/embedded}"
+. ./script/vagrant-runtime.sh
+VAGRANT_EMBEDDED=$(vagrant_embedded) || {
+  echo "Set VAGRANT_EMBEDDED to the embedded directory of the Vagrant on PATH." >&2
+  exit 1
+}
 RUBY="$VAGRANT_EMBEDDED/bin/ruby"
 if [ ! -x "$RUBY" ]; then
   echo "Vagrant's embedded Ruby was not found at $RUBY." >&2

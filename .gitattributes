@@ -1,0 +1,2 @@
+*.sh text eol=lf
+script/test text eol=lf

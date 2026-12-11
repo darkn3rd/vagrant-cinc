@@ -31,7 +31,7 @@ vagrant plugin install vagrant-cinc
 To install from a checkout, build the gem and install it into Vagrant:
 
 ```bash
-make install
+mise run install
 ```
 
 ## Usage
@@ -40,7 +40,8 @@ make install
 
 ```ruby
 Vagrant.configure("2") do |config|
-  config.vm.box = "bento/ubuntu-24.04"
+  config.vm.box = "hako/debian-13"
+  config.vm.box_url = "https://darkn3rd.github.io/hako/debian-13.json"
 
   config.vm.provision "cinc_zero" do |cinc|
     cinc.cookbooks_path = "cookbooks"
@@ -102,14 +103,22 @@ On other guests, install Cinc yourself and set `install = false`.
 
 ## Development
 
-The Makefile does the work. Every target also has a [mise](https://mise.jdx.dev) task of the same name that runs it, so `make test` and `mise run test` are the same. `mise tasks` lists them all.
+From the checkout, run the following in PowerShell or a POSIX shell.
 
-`mise run deps` installs Vagrant, Ruby and the GitHub CLI with Homebrew if they're missing. `mise run versions` prints the versions in use.
+```
+mise run doctor
+mise run test
+mise run integration
+```
+
+The doctor checks executables on the calling shell’s PATH, reports which Vagrant runtime the tests will use, and suggests how to enable mise shims if they are missing. The Windows development tasks run native PowerShell and use Vagrant’s embedded Ruby for both testing and packaging. POSIX tasks use Make. Release targets use the POSIX Makefile.
+
+On Windows, `mise run deps` uses Chocolatey for missing Vagrant, Git and GitHub CLI installations. On macOS it uses Homebrew for Vagrant, Ruby and the GitHub CLI. Install the VM provider separately. For VirtualBox, make sure `VBoxManage --version` works from the shell where you run mise. Run `mise run versions` to see the versions in use.
 
 | Target           | What it does                                                    |
 | ---------------- | --------------------------------------------------------------- |
 | `test`           | Run the unit tests                                              |
-| `integration`    | Run the integration tests on a VM                               |
+| `integration`    | Run the integration tests on disposable VMs                    |
 | `build`          | Build the gem into `pkg/`                                       |
 | `install`        | Build the gem and install it into Vagrant                       |
 | `uninstall`      | Remove the plugin from Vagrant                                  |
@@ -124,11 +133,11 @@ To release, bump `VERSION` in `lib/vagrant-cinc/version.rb`, update `CHANGELOG.m
 
 ### Tests
 
-Both suites run on the Ruby and gems bundled with an installed Vagrant. That way they test against the exact chef provisioner code the plugin extends. The first run installs rspec into `vendor/gems`. If Vagrant is not in `/opt/vagrant`, set `VAGRANT_EMBEDDED` to its `embedded` directory.
+Both suites run on the Ruby and gems bundled with an installed Vagrant. That way they test against the exact chef provisioner code the plugin extends. The first run installs rspec into `vendor/gems`. The Windows runner locates the embedded runtime relative to `vagrant.exe` on PATH. The POSIX runner follows the `vagrant` executable on PATH to its installation. Set `VAGRANT_EMBEDDED` to override either location.
 
 **Unit tests** (`spec/unit`, `make test`) take a second and need no VM. They cover config defaults and validation, the install, detect and run commands, and the provisioner logic against a fake guest.
 
-**Integration tests** (`spec/integration`, `make integration`) boot a VM with the fixture in `spec/integration/fixture` and run the real `vagrant` command against it. They check that:
+**Integration tests** (`spec/integration`, `make integration`) exercise both provisioners. The local-mode suite boots one VM with the fixture in `spec/integration/fixture`. It checks that:
 
 - the first `up` installs Cinc and converges
 - the recipe ran under Cinc Client and received the provisioner's `json`
@@ -136,7 +145,11 @@ Both suites run on the Ruby and gems bundled with an installed Vagrant. That way
 - a pinned `version` matching the installed one is accepted
 - `install = false` skips installing and detecting
 
-These settings choose the VM:
+Run `mise run integration-client` to select only server mode. The server-mode suite boots the two machines in `examples/cinc_client`. A Debian VM runs Chef Zero on a host-only network. A second VM runs the `cinc_client` provisioner, and the test reads its node back from the server and checks the attribute supplied through Vagrant. This covers the remote Chef API and convergence. Production TLS and authentication require a full Chef-compatible server. [Chef Zero documentation](https://github.com/chef/chef-zero)
+
+The examples and fixtures default to Hako Debian 13 and use the publisher’s box metadata for provider and architecture selection. [Hako box catalog](https://darkn3rd.github.io/hako/)
+
+These settings choose the local-mode guest and the server-mode client. The Chef Zero server always uses Hako Debian 13.
 
 | Variable             | Default          | Purpose                                                  |
 | -------------------- | ---------------- | -------------------------------------------------------- |
@@ -149,13 +162,25 @@ These settings choose the VM:
 BOX=hako/almalinux-10 make integration
 ```
 
-The VM is destroyed before and after the run. Vagrant's output for each step goes to `tmp/integration/<box>.log`.
+Test VMs use separate state under `tmp/integration` and are destroyed before and after each suite. From another PowerShell window, follow local-mode output with `Get-Content tmp/integration/hako_debian-13.log -Wait`. The server-mode log uses the suffix `-client.log`.
 
 To try the plugin against a real VM without installing it, run Vagrant in `examples/cinc_zero`. That Vagrantfile loads the plugin from this checkout:
 
 ```bash
 cd examples/cinc_zero && vagrant up
 ```
+
+To try server mode manually from `examples/cinc_client`, run:
+
+```
+vagrant up server
+vagrant up client
+vagrant ssh server -c "curl -fsS http://192.168.56.71:8889/nodes/cinc-smoke"
+vagrant destroy -f
+```
+
+> [!NOTE]
+> The server listens on the host-only address `192.168.56.71` and accepts unsigned requests. Use this example on an isolated development host. The client uses `192.168.56.72`. Destroy the manual example before using the same addresses for integration tests.
 
 ## License
 

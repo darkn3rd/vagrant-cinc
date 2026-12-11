@@ -2,7 +2,7 @@ require_relative "integration_helper"
 
 # End-to-end checks of the cinc_zero provisioner on a real VM. The examples
 # share one VM and build on each other, so they run in order.
-RSpec.describe "cinc_zero provisioner" do
+RSpec.describe "cinc_zero provisioner", :integration do
   def smoke_file
     result = ssh("cat /tmp/cinc-smoke")
     expect(result).to be_success, result.output
